@@ -5,6 +5,32 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "policyVersions is typed against drizzle-orm rc.6's table config (including isAlias), so it is assignable to PgTable again for consumers on rc.6; drizzle-typebox and @sinclair/typebox are no longer dependencies"
+				},
+				{
+					"kind": "breaking",
+					"migration": {
+						"instruction": "Upgrade drizzle-orm (and drizzle-kit) to 1.0.0-rc.6 alongside this release. Validate PolicyVersionInsertSchema / PolicyVersionSelectSchema with typebox 1.x (import { Value } from \"typebox/value\"), not @sinclair/typebox.",
+						"manual": true
+					},
+					"summary": "Requires drizzle-orm 1.0.0-rc.6: the Drizzle table and its TypeBox schemas are rebuilt on rc.6, and PolicyVersionInsertSchema / PolicyVersionSelectSchema are now typebox 1.x schemas (from drizzle-orm/typebox) instead of @sinclair/typebox 0.34 schemas",
+					"symbols": [
+						"policyVersions",
+						"policyDrizzleSchema",
+						"PolicyVersionInsertSchema",
+						"PolicyVersionSelectSchema",
+						"createDrizzlePolicyStore",
+						"CreateDrizzlePolicyStoreOptions"
+					]
+				}
+			],
+			"date": "2026-12-10",
+			"version": "0.5.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Relicensed under the Business Source License 1.1; earlier versions keep their MIT license"
 				}

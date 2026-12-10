@@ -10,7 +10,7 @@ import {
   uniqueIndex,
   type PgAsyncDatabase,
 } from "drizzle-orm/pg-core";
-import { createInsertSchema, createSelectSchema } from "drizzle-typebox";
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/typebox";
 import type { PolicyDocument, PolicyStatus, PolicyStore } from "./index";
 
 const portableJsonb = customType<{ data: unknown; driverData: unknown }>({

@@ -62,7 +62,7 @@ export const manifest = defineManifest<Record<string, never>>()({
         peers: [
           {
             name: "drizzle-orm",
-            range: ">=1.0.0-rc.4 <2",
+            range: ">=1.0.0-rc.6 <2",
             reason: "Typed Postgres policy persistence",
           },
         ],
