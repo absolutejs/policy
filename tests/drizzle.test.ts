@@ -89,3 +89,39 @@ describe("createDrizzlePolicyStore", () => {
     expect(await store.activate("agent-actions", 3)).toBe(false);
   });
 });
+
+test("direct PostgreSQL persists and activates policy versions in the configured namespace", async () => {
+  const { createPostgresPolicyStore, policyPostgresSchemaSql } = await import(
+    "../src"
+  );
+  const client = new PGlite();
+  try {
+    const namespace = "review_1";
+    await client.exec(policyPostgresSchemaSql(namespace));
+    const store = createPostgresPolicyStore({
+      client: {
+        query: (text, params) => client.query(text, params ? [...params] : []),
+      },
+      namespace,
+    });
+    const doc: PolicyDocument = {
+      createdAt: 1,
+      createdBy: "user",
+      digest: "sample",
+      policyId: "sample",
+      provider: "local",
+      source: {},
+      status: "draft",
+      version: 1,
+    };
+    expect(await store.save(doc)).toBe(true);
+    expect(await store.activate(doc.policyId, 1)).toBe(true);
+    expect(await store.getActive(doc.policyId)).toEqual({
+      ...doc,
+      status: "active",
+    });
+    expect(() => policyPostgresSchemaSql("Mixed")).toThrow();
+  } finally {
+    await client.close();
+  }
+}, 15000);

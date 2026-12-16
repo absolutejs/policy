@@ -28,9 +28,9 @@ production deployments including Neon:
 
 ```ts
 import {
-	createDrizzlePolicyStore,
-	policyDrizzleSchema
-} from '@absolutejs/policy/drizzle';
+  createDrizzlePolicyStore,
+  policyDrizzleSchema,
+} from "@absolutejs/policy/drizzle";
 
 const policyStore = createDrizzlePolicyStore({ db });
 ```
@@ -42,3 +42,18 @@ backed by the one-active partial unique index. `PolicyVersionInsertSchema` and
 `PolicyVersionSelectSchema` are generated from the table with Drizzle-TypeBox.
 The structural SQL adapter remains available for compatibility, while new
 Drizzle applications can stay fully typed end to end.
+
+## Check persistence
+
+Run `absolute doctor --policy --production` or
+`bunx @absolutejs/doctor --policy --production` with Doctor 0.16.
+Review calls to the memory store before deploying. Its contents disappear
+on restart and are local to each process. For Drizzle, supply a PostgreSQL
+database as `db` and include `policyDrizzleSchema` in your migrations.
+Doctor checks the peer version and arguments without opening the database.
+
+For the direct PostgreSQL adapter use `createPostgresPolicyStore({ client, namespace })`.
+Apply `policyPostgresSchemaSql(namespace)` through your migration process.
+The namespace defaults to `policy`. Use lowercase letters, digits and
+underscores, starting with a letter or underscore. Direct SQL and Drizzle
+use different tables. Plan a data migration before switching.

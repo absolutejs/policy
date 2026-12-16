@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/policy",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Versioned provider-neutral policy lifecycle, simulation, and AuthZEN adapter for AI agent actions.",
   "type": "module",
   "license": "BUSL-1.1",
@@ -14,7 +14,46 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorWiring": {
+      "contract": 1,
+      "self": [
+        {
+          "path": ".",
+          "name": "createMemoryPolicyStore",
+          "slot": "store",
+          "ephemeral": true
+        },
+        {
+          "path": "./drizzle",
+          "name": "createDrizzlePolicyStore",
+          "slot": "store",
+          "clients": [
+            "db"
+          ],
+          "migrationExport": "policyDrizzleSchema"
+        },
+        {
+          "path": ".",
+          "name": "createPostgresPolicyStore",
+          "slot": "store",
+          "clients": [
+            "client"
+          ],
+          "migrationExport": "policyPostgresSchemaSql"
+        }
+      ],
+      "calls": {
+        ".": [
+          "createPolicyEngine"
+        ]
+      },
+      "inputs": {
+        "createPolicyEngine": {
+          "store": "store"
+        }
+      }
+    }
   },
   "exports": {
     ".": {

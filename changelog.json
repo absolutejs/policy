@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "Declare store factories, migration guidance and policy engine input for Doctor."
+				}
+			],
+			"date": "2026-12-16",
+			"version": "0.5.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "policyVersions is typed against drizzle-orm rc.6's table config (including isAlias), so it is assignable to PgTable again for consumers on rc.6; drizzle-typebox and @sinclair/typebox are no longer dependencies"
 				},

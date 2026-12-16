@@ -1,3 +1,4 @@
+import { policyNamespace } from "./namespace";
 export type PolicyStatus = "draft" | "active" | "retired";
 export * from "./aarp";
 export * from "./coaz";
@@ -237,7 +238,7 @@ export type PolicySqlClient = {
   ) => Promise<PolicySqlResult<Row>>;
 };
 const nsOf = (value: string) => {
-  if (!/^[a-z_][a-z0-9_]*$/.test(value))
+  if (!policyNamespace.test(value))
     throw new Error("Policy namespace must be a simple identifier");
   return value;
 };

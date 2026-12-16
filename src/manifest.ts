@@ -1,3 +1,4 @@
+import { policyNamespace } from "./namespace";
 import { defineImplementation, defineManifest } from "@absolutejs/manifest";
 import { Type } from "typebox";
 export const manifest = defineManifest<Record<string, never>>()({
@@ -81,6 +82,37 @@ export const manifest = defineManifest<Record<string, never>>()({
         ],
       },
     }),
+    defineImplementation<
+      Parameters<typeof import("./index").createPostgresPolicyStore>[0]
+    >()({
+      contract: "policy/store",
+      factory: "createPostgresPolicyStore",
+      from: "@absolutejs/policy",
+      title: "PostgreSQL query client",
+      requires: {
+        services: [
+          {
+            id: "postgres",
+            description: "Policy versions in the direct PostgreSQL schema",
+          },
+        ],
+      },
+      settings: Type.Object({
+        namespace: Type.Optional(
+          Type.String({
+            pattern: policyNamespace.source,
+            default: "policy",
+            description: "Namespace created by policyPostgresSchemaSql",
+          }),
+        ),
+      }),
+      wiring: {
+        code: "createPostgresPolicyStore({ client, ...${settings} })",
+        imports: [
+          { from: "@absolutejs/policy", names: ["createPostgresPolicyStore"] },
+        ],
+      },
+    }),
   ],
   settings: Type.Object({}),
   slots: {
@@ -91,6 +123,7 @@ export const manifest = defineManifest<Record<string, never>>()({
       known: [
         "@absolutejs/policy#createMemoryPolicyStore",
         "@absolutejs/policy#drizzle",
+        "@absolutejs/policy#createPostgresPolicyStore",
       ],
       required: true,
     },
