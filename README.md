@@ -43,6 +43,34 @@ backed by the one-active partial unique index. `PolicyVersionInsertSchema` and
 The structural SQL adapter remains available for compatibility, while new
 Drizzle applications can stay fully typed end to end.
 
+## Health checks
+
+`@absolutejs/policy/health` gives checks for `@absolutejs/health` (an
+optional peer):
+
+```ts
+import { createHealthChecker } from "@absolutejs/health";
+import { createPolicyHealthChecks } from "@absolutejs/policy/health";
+
+const checker = createHealthChecker({ checks: createPolicyHealthChecks() });
+```
+
+| Check                    | Fails when                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| `policy_store`           | The policy store keeps failing. Missing tables fail at once.                                        |
+| `policy_decisions`       | A provider keeps failing or timing out. A refused key fails at once. A deny decision doesn't count. |
+| `policy_active`          | A policy that is evaluated has no active version. Fails at once until one is activated.             |
+| `policy_access_requests` | The AARP service keeps failing or timing out. A denial naming an untrusted endpoint doesn't count.  |
+| `policy_coaz`            | The CoAZ token verifier or CEL evaluator keeps throwing. A token that doesn't verify doesn't count. |
+
+`createPolicyEngine`, `createAarpClient` and `createCoazRequest` record their
+calls; nothing to wire. Messages carry provider, method and policy ids only,
+never a subject, resource, input or token. Options: `windowMs` (15 min),
+`failAfter` (3), `graceMs` (2 min), `exclude`, `describe`, `group`.
+
+`createAuthzenAdapter` and `createAarpClient` give up on a call after
+`timeoutMs` (default 10 s), and their errors carry the HTTP `status`.
+
 ## Check persistence
 
 Run `absolute doctor --policy --production` or

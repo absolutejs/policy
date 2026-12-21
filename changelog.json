@@ -5,6 +5,28 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "createAuthzenAdapter and createAarpClient give up on a call after timeoutMs (default 10 s) instead of waiting forever, so a decision point that never answers can't hold every evaluation; their failed-response errors carry the HTTP status",
+					"symbols": [
+						"createAuthzenAdapter",
+						"createAarpClient"
+					]
+				},
+				{
+					"kind": "added",
+					"summary": "Health checks for @absolutejs/health at @absolutejs/policy/health: the policy store, provider decisions, active versions, AARP access requests and CoAZ mapping. createPolicyEngine, createAarpClient and createCoazRequest record their calls; a deny decision, a token that doesn't verify and an untrusted AARP endpoint never count",
+					"symbols": [
+						"createPolicyHealthChecks",
+						"clearPolicyHealthLog"
+					]
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.5.2"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Declare store factories, migration guidance and policy engine input for Doctor."
 				}

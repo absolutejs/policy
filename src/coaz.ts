@@ -1,3 +1,4 @@
+import { recordPolicyCall } from "./healthLog";
 export type CoazMappingEntity = Record<string, string>;
 export type CoazMapping = {
   subject: CoazMappingEntity[];
@@ -82,7 +83,11 @@ export const createCoazRequest = async ({
   verifyToken: (token: Record<string, unknown>) => boolean | Promise<boolean>;
   evaluate: CoazCelEvaluator;
 }): Promise<CoazRequest> => {
-  if (!(await verifyToken(token)))
+  // Recorded for `@absolutejs/policy/health`: a token that doesn't verify is
+  // a refusal; a verifier or evaluator that throws fails.
+  if (
+    !(await recordPolicyCall("coaz", "verify-token", () => verifyToken(token)))
+  )
     throw new Error("COAZ token verification failed");
   const mapping = validateCoazTool(tool);
   const variables = { params: { name: tool.name, arguments: args }, token };
@@ -91,7 +96,9 @@ export const createCoazRequest = async ({
       await Promise.all(
         Object.entries(entity).map(async ([key, expression]) => [
           key,
-          await evaluate(expression, variables),
+          await recordPolicyCall("coaz", "evaluate", () =>
+            evaluate(expression, variables),
+          ),
         ]),
       ),
     );
