@@ -1,3 +1,5 @@
+import { recordPolicyCall } from "./healthLog";
+import { DEFAULT_POLICY_TIMEOUT_MS, policyResponseError } from "./response";
 export type AuthzenEntity = Record<string, unknown>;
 export type AarpRequestableDenial = {
   endpoint: string;
@@ -133,11 +135,14 @@ export const createAarpClient = ({
   trustedOrigins,
   headers,
   maxResponseBytes = 65_536,
+  timeoutMs = DEFAULT_POLICY_TIMEOUT_MS,
 }: {
   fetch?: AarpFetch;
   trustedOrigins: string[];
   headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
   maxResponseBytes?: number;
+  /** How long one AARP call may take. Default 10 s. */
+  timeoutMs?: number;
 }) => {
   const call = async (
     urlValue: string,
@@ -150,6 +155,7 @@ export const createAarpClient = ({
     const response = await request(url, {
       ...init,
       redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
       headers: {
         accept: "application/json",
         ...Object.fromEntries(new Headers(supplied)),
@@ -162,7 +168,10 @@ export const createAarpClient = ({
     if (bytes.byteLength > maxResponseBytes)
       throw new Error("AARP response is too large");
     if (!response.ok)
-      throw new Error(`AARP service failed: ${response.status}`);
+      throw policyResponseError(
+        `AARP service failed: ${response.status}`,
+        response.status,
+      );
     const body = JSON.parse(
       new TextDecoder().decode(bytes),
     ) as AarpTaskResponse;
@@ -174,22 +183,30 @@ export const createAarpClient = ({
       throw new Error("Invalid AARP task response");
     return body;
   };
+  // Recorded for `@absolutejs/policy/health`. A denial naming an endpoint
+  // outside trustedOrigins is refused, not a failing service.
+  const untrusted = (error: unknown) =>
+    error instanceof Error && error.message === "Untrusted AARP endpoint";
+  const recorded = (key: string, work: () => Promise<AarpTaskResponse>) =>
+    recordPolicyCall("aarp", key, work, undefined, untrusted);
   return {
     submit: (
       denial: AarpRequestableDenial,
       body: AarpAccessRequest,
       idempotencyKey: string,
     ) =>
-      call(denial.endpoint, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "idempotency-key": idempotencyKey,
-        },
-        body: JSON.stringify(body),
-      }),
+      recorded("submit", () =>
+        call(denial.endpoint, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "idempotency-key": idempotencyKey,
+          },
+          body: JSON.stringify(body),
+        }),
+      ),
     status: (task: AarpTaskResponse["task"]) =>
-      call(task.status_endpoint, { method: "GET" }),
+      recorded("status", () => call(task.status_endpoint, { method: "GET" })),
   };
 };
 

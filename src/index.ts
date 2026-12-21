@@ -1,3 +1,10 @@
+import {
+  recordPolicyCall,
+  recordPolicyProblem,
+  recordPolicySuccess,
+  watchPolicyCalls,
+} from "./healthLog";
+import { DEFAULT_POLICY_TIMEOUT_MS, policyResponseError } from "./response";
 import { policyNamespace } from "./namespace";
 export type PolicyStatus = "draft" | "active" | "retired";
 export * from "./aarp";
@@ -110,6 +117,8 @@ export const createPolicyEngine = <Input>({
   now?: () => number;
   store: PolicyStore;
 }) => {
+  // Recorded for `@absolutejs/policy/health`.
+  const policies = watchPolicyCalls("store", store, { prefix: "store." });
   const draft = async ({
     createdBy,
     policyId,
@@ -124,7 +133,7 @@ export const createPolicyEngine = <Input>({
     const adapter = adapters[provider];
     if (!adapter) throw new Error(`Unknown policy provider: ${provider}`);
     await adapter.validate?.(source);
-    const versions = await store.list(policyId);
+    const versions = await policies.list(policyId);
     const document: PolicyDocument = {
       createdAt: now(),
       createdBy,
@@ -140,7 +149,7 @@ export const createPolicyEngine = <Input>({
       status: "draft",
       version: (versions[0]?.version ?? 0) + 1,
     };
-    if (!(await store.save(document)))
+    if (!(await policies.save(document)))
       throw new Error("Policy version already exists");
     return document;
   };
@@ -152,7 +161,11 @@ export const createPolicyEngine = <Input>({
     if (!adapter)
       throw new Error(`Unknown policy provider: ${document.provider}`);
     return {
-      ...(await adapter.evaluate(document, input)),
+      ...(await recordPolicyCall(
+        "adapters",
+        `${document.provider}.evaluate`,
+        () => adapter.evaluate(document, input),
+      )),
       decisionId: `decision_${crypto.randomUUID()}`,
       evaluatedAt: now(),
       policyDigest: document.digest,
@@ -162,11 +175,16 @@ export const createPolicyEngine = <Input>({
   };
   return {
     activate: (policyId: string, version: number) =>
-      store.activate(policyId, version),
+      policies.activate(policyId, version),
     draft,
     evaluate: async (policyId: string, input: Input) => {
-      const active = await store.getActive(policyId);
-      if (!active) throw new Error("No active policy");
+      const active = await policies.getActive(policyId);
+      // Every evaluation of a policy with no active version fails.
+      if (!active) {
+        recordPolicyProblem("policies", policyId, "missing");
+        throw new Error("No active policy");
+      }
+      recordPolicySuccess("policies", policyId);
       return evaluateDocument(active, input);
     },
     simulate: async (
@@ -199,11 +217,14 @@ export const createAuthzenAdapter = <Input>({
   fetch: request = fetch,
   headers,
   mapRequest,
+  timeoutMs = DEFAULT_POLICY_TIMEOUT_MS,
 }: {
   endpoint: string;
   fetch?: PolicyFetch;
   headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
   mapRequest: (input: Input, document: PolicyDocument) => unknown;
+  /** How long one evaluation may take. Default 10 s. */
+  timeoutMs?: number;
 }): PolicyAdapter<Input> => ({
   evaluate: async (document, input) => {
     const supplied = typeof headers === "function" ? await headers() : headers;
@@ -214,8 +235,13 @@ export const createAuthzenAdapter = <Input>({
         ...Object.fromEntries(new Headers(supplied)),
       },
       method: "POST",
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!response.ok) throw new Error(`AuthZEN PDP failed: ${response.status}`);
+    if (!response.ok)
+      throw policyResponseError(
+        `AuthZEN PDP failed: ${response.status}`,
+        response.status,
+      );
     const body = (await response.json()) as {
       decision?: boolean;
       context?: Record<string, unknown>;
