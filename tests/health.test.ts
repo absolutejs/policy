@@ -26,6 +26,8 @@ const run = async (name: PolicyHealthCheckName) => {
 
 const engineWith = (fetch: PolicyFetch, timeoutMs?: number) =>
   createPolicyEngine<{ user: string }>({
+    tenantId: "t",
+    authorize: () => true,
     adapters: {
       authzen: createAuthzenAdapter({
         endpoint: "https://pdp.example/access/v1/evaluation",
@@ -38,13 +40,19 @@ const engineWith = (fetch: PolicyFetch, timeoutMs?: number) =>
   });
 
 const activated = async (engine: ReturnType<typeof engineWith>) => {
-  await engine.draft({
+  const d = await engine.draft({
     createdBy: "admin",
     policyId: "spend",
     provider: "authzen",
     source: {},
   });
-  await engine.activate("spend", 1);
+  await engine.activate("spend", 1, {
+    operator: "op",
+    reason: "review",
+    evidence: "ticket",
+    expectedRevision: 0,
+    digest: d.digest,
+  });
   return engine;
 };
 

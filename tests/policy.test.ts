@@ -10,6 +10,8 @@ describe("versioned policy lifecycle", () => {
   test("drafts immutable versions, atomically activates, evaluates, and simulates", async () => {
     const store = createMemoryPolicyStore();
     const engine = createPolicyEngine<{ amount: number }>({
+      tenantId: "t",
+      authorize: () => true,
       adapters: {
         local: {
           evaluate: async (document, input) => ({
@@ -35,7 +37,15 @@ describe("versioned policy lifecycle", () => {
       source: { maximum: 20 },
     });
     expect([first.version, second.version]).toEqual([1, 2]);
-    expect(await engine.activate("spend", 2)).toBe(true);
+    expect(
+      await engine.activate("spend", 2, {
+        operator: "op",
+        reason: "review",
+        evidence: "ticket",
+        expectedRevision: 0,
+        digest: second.digest,
+      }),
+    ).toBe(true);
     const decision = await engine.evaluate("spend", { amount: 15 });
     expect(decision).toMatchObject({ allowed: true, policyVersion: 2 });
     const simulation = await engine.simulate(
@@ -43,13 +53,13 @@ describe("versioned policy lifecycle", () => {
       { amount: 15 },
     );
     expect(simulation.allowed).toBe(false);
-    expect((await store.getActive("spend"))?.version).toBe(2);
+    expect((await store.getActive("t", "spend"))?.version).toBe(2);
   });
 
   test("ships a one-active-version PostgreSQL invariant", () => {
     const sql = policyPostgresSchemaSql();
-    expect(sql).toContain("policy_one_active_idx");
-    expect(sql).toContain("WHERE status = 'active'");
+    expect(sql).toContain("UNIQUE(tenant_id,policy_id,previous)");
+    expect(sql).toContain("previous<version");
     expect(() => policyPostgresSchemaSql("bad-name")).toThrow();
   });
 
@@ -68,6 +78,7 @@ describe("versioned policy lifecycle", () => {
     });
     const result = await adapter.evaluate(
       {
+        tenantId: "t",
         createdAt: 1,
         createdBy: "admin",
         digest: "digest",

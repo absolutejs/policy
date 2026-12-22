@@ -9,7 +9,7 @@ and simulation evaluates an unpersisted candidate without changing live policy.
 
 `createAuthzenAdapter()` speaks the OpenID AuthZEN evaluation API while custom
 adapters can target Cedar, OPA, cloud IAM, or an embedded rules engine. PostgreSQL
-enforces one active version per policy with a partial unique index.
+enforces one active version per policy with a unique predecessor per tenant and policy.
 
 ## AuthZEN, AARP, and COAZ
 
@@ -85,3 +85,11 @@ Apply `policyPostgresSchemaSql(namespace)` through your migration process.
 The namespace defaults to `policy`. Use lowercase letters, digits and
 underscores, starting with a letter or underscore. Direct SQL and Drizzle
 use different tables. Plan a data migration before switching.
+
+## Migration to 0.6
+
+Pause old writers and archive the legacy tables. Apply policyPostgresSchemaSql() or policyDrizzleSchemaSql() for the new empty ledger. Retain historical rows read-only. Verify ownership, review each source offline and draft it under its verified tenant. Never copy an old active flag or reuse an old approval. Issue new approvals after activation.
+
+Create an engine per verified tenant with tenantId, store, adapters and authorize. Bind authorize to the host principal and check each operation, the exact document and operator review. Supply an independently reviewed digest, expectedRevision (current active version, zero for first activation), operator, reason and evidence to activate as the third argument. A conflict can return false or throw. Reload and review again. To restore earlier rules draft a new version. Treat simulation decisions as previews only.
+
+Use engine.revision(policyId) for Agency with immutable local policy logic. For external policy services also include the trusted current remote revision and configuration. Fail closed when unavailable. Enforce these checks on every dispatch. Keep raw stores private.

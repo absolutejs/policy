@@ -1,3 +1,12 @@
+import { policyDrizzleSchemaSql } from "../src";
+const activation = (v: number, digest = "digest-" + v) => ({
+  operator: "op",
+  reason: "review",
+  evidence: "ticket",
+  expectedRevision: v - 1,
+  digest,
+  at: 100,
+});
 import { PGlite } from "@electric-sql/pglite";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
@@ -15,21 +24,7 @@ import type { PolicyDocument } from "../src";
 
 const createTestStore = async () => {
   const client = new PGlite();
-  await client.exec(`
-    CREATE TABLE policy_versions (
-      policy_id text NOT NULL,
-      version integer NOT NULL,
-      status text NOT NULL,
-      digest text NOT NULL,
-      created_at bigint NOT NULL,
-      created_by text NOT NULL,
-      provider text NOT NULL,
-      source jsonb NOT NULL,
-      PRIMARY KEY (policy_id, version)
-    );
-    CREATE UNIQUE INDEX policy_one_active_idx
-      ON policy_versions (policy_id) WHERE status = 'active';
-  `);
+  await client.exec(policyDrizzleSchemaSql());
 
   const db = drizzle({ client });
 
@@ -41,6 +36,7 @@ const createTestStore = async () => {
 const exportedTable: PgTable = policyVersions;
 
 const document = (version: number): PolicyDocument => ({
+  tenantId: "t",
   createdAt: version,
   createdBy: "admin",
   digest: `digest-${version}`,
@@ -56,18 +52,25 @@ describe("createDrizzlePolicyStore", () => {
     expect(exportedTable).toBe(policyVersions);
     expect(Type.IsObject(PolicyVersionInsertSchema)).toBe(true);
     expect(Type.IsObject(PolicyVersionSelectSchema)).toBe(true);
-    expect(Value.Check(PolicyVersionInsertSchema, document(1))).toBe(true);
+    expect(
+      Value.Check(PolicyVersionInsertSchema, {
+        tenantId: "t",
+        policyId: "p",
+        version: 1,
+        data: document(1),
+      }),
+    ).toBe(true);
   });
 
   test("stores jsonb sources as objects and selects rows the schema accepts", async () => {
     const { db, store } = await createTestStore();
     expect(await store.save(document(1))).toBe(true);
     const [row] = await db.select().from(policyVersions);
-    expect(row?.source).toEqual({ maximum: 10 });
+    expect((row?.data as PolicyDocument).source).toEqual({ maximum: 10 });
     expect(Value.Check(PolicyVersionSelectSchema, row)).toBe(true);
     const [raw] = (
       await db.execute<{ kind: string }>(
-        sql`select jsonb_typeof(source) as kind from policy_versions`,
+        sql`select jsonb_typeof(data->'source') as kind from policy_versions_v6`,
       )
     ).rows;
     expect(raw?.kind).toBe("object");
@@ -78,15 +81,21 @@ describe("createDrizzlePolicyStore", () => {
     expect(await store.save(document(1))).toBe(true);
     expect(await store.save(document(1))).toBe(false);
     expect(await store.save(document(2))).toBe(true);
-    expect(await store.activate("agent-actions", 1)).toBe(true);
-    expect((await store.getActive("agent-actions"))?.version).toBe(1);
-    expect(await store.activate("agent-actions", 2)).toBe(true);
-    expect((await store.getActive("agent-actions"))?.version).toBe(2);
-    expect((await store.get("agent-actions", 1))?.status).toBe("retired");
+    expect(await store.activate("t", "agent-actions", 1, activation(1))).toBe(
+      true,
+    );
+    expect((await store.getActive("t", "agent-actions"))?.version).toBe(1);
+    expect(await store.activate("t", "agent-actions", 2, activation(2))).toBe(
+      true,
+    );
+    expect((await store.getActive("t", "agent-actions"))?.version).toBe(2);
+    expect((await store.get("t", "agent-actions", 1))?.status).toBe("retired");
     expect(
-      (await store.list("agent-actions")).map(({ version }) => version),
+      (await store.list("t", "agent-actions")).map(({ version }) => version),
     ).toEqual([2, 1]);
-    expect(await store.activate("agent-actions", 3)).toBe(false);
+    expect(await store.activate("t", "agent-actions", 3, activation(3))).toBe(
+      false,
+    );
   });
 });
 
@@ -105,6 +114,7 @@ test("direct PostgreSQL persists and activates policy versions in the configured
       namespace,
     });
     const doc: PolicyDocument = {
+      tenantId: "t",
       createdAt: 1,
       createdBy: "user",
       digest: "sample",
@@ -115,9 +125,12 @@ test("direct PostgreSQL persists and activates policy versions in the configured
       version: 1,
     };
     expect(await store.save(doc)).toBe(true);
-    expect(await store.activate(doc.policyId, 1)).toBe(true);
-    expect(await store.getActive(doc.policyId)).toEqual({
+    expect(
+      await store.activate("t", doc.policyId, 1, activation(1, "sample")),
+    ).toBe(true);
+    expect(await store.getActive("t", doc.policyId)).toEqual({
       ...doc,
+      activation: activation(1, "sample"),
       status: "active",
     });
     expect(() => policyPostgresSchemaSql("Mixed")).toThrow();

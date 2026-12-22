@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/policy",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Versioned provider-neutral policy lifecycle, simulation, and AuthZEN adapter for AI agent actions.",
   "type": "module",
   "license": "BUSL-1.1",
