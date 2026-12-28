@@ -1,3 +1,4 @@
+import type { PolicyTables } from "./tables";
 import { sql } from "drizzle-orm";
 import { sqlStore, type PolicySqlClient } from "./index";
 import {
@@ -42,6 +43,8 @@ export const PolicyVersionSelectSchema = createSelectSchema(policyVersions);
 type AnyPgDatabase = PgAsyncDatabase<any, any>;
 export type CreateDrizzlePolicyStoreOptions<DB extends AnyPgDatabase> = {
   db: DB;
+  /** Where the tables are, when not `public.policy_versions_v6`. */
+  namespace?: PolicyTables;
 };
 // Only internal SQL templates become raw fragments. All values stay bound.
 function bridge(db: Pick<AnyPgDatabase, "execute">): PolicySqlClient {
@@ -62,4 +65,5 @@ function bridge(db: Pick<AnyPgDatabase, "execute">): PolicySqlClient {
 }
 export const createDrizzlePolicyStore = <DB extends AnyPgDatabase>({
   db,
-}: CreateDrizzlePolicyStoreOptions<DB>) => sqlStore(bridge(db));
+  namespace,
+}: CreateDrizzlePolicyStoreOptions<DB>) => sqlStore(bridge(db), namespace);

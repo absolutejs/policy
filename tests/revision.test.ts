@@ -1,3 +1,4 @@
+import { withTenantDatabase } from "./tenantDatabase";
 import { SQL } from "bun";
 import { drizzle } from "drizzle-orm/bun-sql";
 import { createDrizzlePolicyStore } from "../src/drizzle";
@@ -91,3 +92,27 @@ test.skipIf(!url)("PostgreSQL activation and Drizzle", async () => {
     await db.close();
   }
 });
+
+test.skipIf(!url)("an app that may not create schemas uses a prefix", () =>
+  withTenantDatabase(url!, async (db) => {
+    const namespace = { prefix: "app_policy" };
+    await expect(
+      (async () => db.unsafe(policyPostgresSchemaSql()))(),
+    ).rejects.toThrow("permission denied");
+    await db.unsafe(policyPostgresSchemaSql(namespace));
+    await exercise(
+      createPostgresPolicyStore({
+        client: {
+          async query<Row>(s: string, a: readonly unknown[] = []) {
+            return { rows: (await db.unsafe(s, [...a])) as Row[] };
+          },
+        },
+        namespace,
+      }),
+    );
+    await db`delete from app_policy_versions_v6`;
+    await exercise(
+      createDrizzlePolicyStore({ db: drizzle({ client: db }), namespace }),
+    );
+  }),
+);
