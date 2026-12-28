@@ -1,3 +1,4 @@
+import { tablesOf, type PolicyTables } from "./tables";
 import {
   recordPolicyCall,
   recordPolicyProblem,
@@ -5,7 +6,6 @@ import {
   watchPolicyCalls,
 } from "./healthLog";
 import { DEFAULT_POLICY_TIMEOUT_MS, policyResponseError } from "./response";
-import { policyNamespace } from "./namespace";
 export type PolicyStatus = "draft" | "active" | "retired";
 export * from "./aarp";
 export * from "./coaz";
@@ -408,18 +408,13 @@ export type PolicySqlClient = {
     values?: readonly unknown[],
   ) => Promise<PolicySqlResult<Row>>;
 };
-const nsOf = (value: string) => {
-  if (value.length > 63 || !policyNamespace.test(value))
-    throw new Error("Policy namespace must be a simple identifier");
-  return value;
-};
-function table(ns?: string) {
-  return ns ? nsOf(ns) + ".versions_v6" : "public.policy_versions_v6";
+function table(ns?: PolicyTables) {
+  return ns ? tablesOf(ns).at + "versions_v6" : "public.policy_versions_v6";
 }
-export const policyPostgresSchemaSql = (namespace = "policy") =>
-  "CREATE SCHEMA IF NOT EXISTS " + nsOf(namespace) + ";" + schema(namespace);
+export const policyPostgresSchemaSql = (namespace: PolicyTables = "policy") =>
+  tablesOf(namespace).create + schema(namespace);
 export const policyDrizzleSchemaSql = () => schema();
-function schema(ns?: string) {
+function schema(ns?: PolicyTables) {
   return (
     "CREATE TABLE IF NOT EXISTS " +
     table(ns) +
@@ -431,11 +426,11 @@ export const createPostgresPolicyStore = ({
   namespace = "policy",
 }: {
   client: PolicySqlClient;
-  namespace?: string;
-}) => sqlStore(client, nsOf(namespace));
+  namespace?: PolicyTables;
+}) => sqlStore(client, namespace);
 export function sqlStore(
   client: PolicySqlClient,
-  namespace?: string,
+  namespace?: PolicyTables,
 ): PolicyStore {
   const t = table(namespace);
   async function read(
@@ -512,3 +507,4 @@ export function sqlStore(
     },
   };
 }
+export type { PolicyTables } from "./tables";

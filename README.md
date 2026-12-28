@@ -93,3 +93,18 @@ Pause old writers and archive the legacy tables. Apply policyPostgresSchemaSql()
 Create an engine per verified tenant with tenantId, store, adapters and authorize. Bind authorize to the host principal and check each operation, the exact document and operator review. Supply an independently reviewed digest, expectedRevision (current active version, zero for first activation), operator, reason and evidence to activate as the third argument. A conflict can return false or throw. Reload and review again. To restore earlier rules draft a new version. Treat simulation decisions as previews only.
 
 Use engine.revision(policyId) for Agency with immutable local policy logic. For external policy services also include the trusted current remote revision and configuration. Fail closed when unavailable. Enforce these checks on every dispatch. Keep raw stores private.
+
+## Apps that may not create schemas
+
+On a shared database an app usually owns one schema and may not make more. Pass
+a prefix instead of a schema name, to the SQL and to every store:
+
+```ts
+const tables = { prefix: "policy" };
+
+policyPostgresSchemaSql(tables);
+// and `namespace: tables` when you create a store
+```
+
+The tables are then made in the connection's own schema, as `policy_…`. A prefix
+is at most 16 lowercase letters, digits and underscores.

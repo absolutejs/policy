@@ -5,6 +5,30 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Tables can live under a prefix in the connection's own schema, for an app that may not create schemas",
+					"symbols": [
+						"PolicyTables"
+					]
+				},
+				{
+					"kind": "changed",
+					"summary": "Take { prefix } as well as a schema name; nothing changes for current callers",
+					"symbols": [
+						"policyPostgresSchemaSql",
+						"createPostgresPolicyStore",
+						"sqlStore",
+						"CreateDrizzlePolicyStoreOptions",
+						"createDrizzlePolicyStore"
+					]
+				}
+			],
+			"date": "2026-12-28",
+			"version": "0.6.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
 					"migration": {
 						"instruction": "Review old sources offline and activate new tenant-scoped versions using the expected revision and digest.",

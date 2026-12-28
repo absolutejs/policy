@@ -1,4 +1,3 @@
-import { policyNamespace } from "./namespace";
 import { defineImplementation, defineManifest } from "@absolutejs/manifest";
 import { Type } from "typebox";
 export const manifest = defineManifest<Record<string, never>>()({
@@ -68,12 +67,16 @@ export const manifest = defineManifest<Record<string, never>>()({
           },
         ],
         services: [
-          { description: "Immutable policy version ledger", id: "postgres" },
+          {
+            description:
+              'Immutable policy versions, in the tables policyPostgresSchemaSql({ prefix: "policy" }) makes',
+            id: "postgres",
+          },
         ],
       },
       title: "Drizzle Postgres (production, including Neon)",
       wiring: {
-        code: "createDrizzlePolicyStore({ db })",
+        code: 'createDrizzlePolicyStore({ db, namespace: { prefix: "policy" } })',
         imports: [
           {
             from: "@absolutejs/policy/drizzle",
@@ -93,21 +96,13 @@ export const manifest = defineManifest<Record<string, never>>()({
         services: [
           {
             id: "postgres",
-            description: "Policy versions in the direct PostgreSQL schema",
+            description:
+              'Policy versions, in the tables policyPostgresSchemaSql({ prefix: "policy" }) makes',
           },
         ],
       },
-      settings: Type.Object({
-        namespace: Type.Optional(
-          Type.String({
-            pattern: policyNamespace.source,
-            default: "policy",
-            description: "Namespace created by policyPostgresSchemaSql",
-          }),
-        ),
-      }),
       wiring: {
-        code: "createPostgresPolicyStore({ client, ...${settings} })",
+        code: 'createPostgresPolicyStore({ client, namespace: { prefix: "policy" } })',
         imports: [
           { from: "@absolutejs/policy", names: ["createPostgresPolicyStore"] },
         ],
