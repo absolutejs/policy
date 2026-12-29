@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/policy",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Versioned provider-neutral policy lifecycle, simulation, and AuthZEN adapter for AI agent actions.",
   "type": "module",
   "license": "BUSL-1.1",
@@ -53,7 +53,9 @@
           "store": "store"
         }
       }
-    }
+    },
+    "doctorContract": 1,
+    "doctorHostChecks": true
   },
   "exports": {
     ".": {
@@ -72,14 +74,16 @@
       "types": "./dist/manifest.d.ts",
       "import": "./dist/manifest.js"
     },
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "files": [
     "CHANGELOG.md",
     "LICENSE",
     "README.md",
     "changelog.json",
-    "dist"
+    "dist",
+    "diagnostics.mjs"
   ],
   "scripts": {
     "format": "prettier --write \"./**/*.{ts,json,md}\"",
